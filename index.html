@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>DEV HACKERS STUDIO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo">DEV<b>HACKERS</b>STUDIO</div>
+  <form id="search" role="search">
+    <input id="q" type="search" placeholder="Cherche un titre ou un artiste" aria-label="Recherche">
+    <button type="submit">Chercher</button>
+  </form>
+</header>
+
+<nav class="tabs">
+  <button class="tab on" data-view="trends">Tendances</button>
+  <button class="tab" data-view="favs">Favoris</button>
+  <button class="tab" data-view="soon">Publier un son</button>
+</nav>
+
+<main>
+  <h2 id="title">Tendances du moment</h2>
+  <p id="msg" class="msg"></p>
+  <div id="grid" class="grid"></div>
+</main>
+
+<footer class="player" id="player" hidden>
+  <img id="pcover" alt="">
+  <div class="info"><strong id="ptitle"></strong><span id="partist"></span></div>
+  <button id="play" aria-label="Lecture ou pause">▶</button>
+  <input id="bar" type="range" min="0" max="100" value="0" aria-label="Progression">
+</footer>
+
+<audio id="audio"></audio>
+<script src="app.js"></script>
+</body>
+</html>

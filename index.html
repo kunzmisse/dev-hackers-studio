@@ -3,41 +3,52 @@
 <head>
 <meta charset="utf-8">
 <title>DEV HACKERS STUDIO</title>
+<meta name="description" content="Écoute les sons du moment et, bientôt, publie les tiens sur ta page d’artiste.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0b14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="vitrine.css">
 </head>
 <body>
-<header class="top">
+<header class="nav">
   <div class="logo">DEV<b>HACKERS</b>STUDIO</div>
-  <form id="search" role="search">
-    <input id="q" type="search" placeholder="Cherche un titre ou un artiste" aria-label="Recherche">
-    <button type="submit">Chercher</button>
-  </form>
+  <a class="btn small" href="app.html">Ouvrir le lecteur</a>
 </header>
 
-<nav class="tabs">
-  <button class="tab on" data-view="trends">Tendances</button>
-  <button class="tab" data-view="favs">Favoris</button>
-  <button class="tab" data-view="soon">Publier un son</button>
-</nav>
-
 <main>
-  <h2 id="title">Tendances du moment</h2>
-  <p id="msg" class="msg"></p>
-  <div id="grid" class="grid"></div>
+  <section class="hero">
+    <h1>Écoute ce qui sort.<br>Publie ce que tu crées.</h1>
+    <p>DEV HACKERS STUDIO réunit les sons du moment et, bientôt, des pages d’artistes où chacun publie sa musique.</p>
+    <a class="btn" href="app.html">Écouter maintenant</a>
+    <div class="eq" id="eq" aria-hidden="true"></div>
+  </section>
+
+  <section class="block">
+    <h2>Ce que tu peux faire</h2>
+    <dl>
+      <div><dt>Découvrir</dt><dd>Les classements du moment, mis à jour en continu, avec pochettes et extraits.</dd></div>
+      <div><dt>Chercher</dt><dd>Un titre, un artiste, un album : tape et écoute.</dd></div>
+      <div><dt>Garder tes favoris</dt><dd>Un clic sur le cœur et le morceau reste dans ta bibliothèque, sur ton appareil.</dd></div>
+    </dl>
+  </section>
+
+  <section class="block artists">
+    <h2>Pour les artistes</h2>
+    <p>Bientôt, tu pourras créer ton compte, envoyer tes morceaux et ouvrir ta page pro, avec tes sons, ta présentation et ton lien à partager.</p>
+    <p class="soon">En préparation</p>
+  </section>
+
+  <section class="block end">
+    <h2>Prêt à écouter ?</h2>
+    <a class="btn" href="app.html">Ouvrir le lecteur</a>
+  </section>
 </main>
 
-<footer class="player" id="player" hidden>
-  <img id="pcover" alt="">
-  <div class="info"><strong id="ptitle"></strong><span id="partist"></span></div>
-  <button id="play" aria-label="Lecture ou pause">▶</button>
-  <input id="bar" type="range" min="0" max="100" value="0" aria-label="Progression">
-</footer>
-
-<audio id="audio"></audio>
-<script src="app.js"></script>
+<footer>© 2026 DEV HACKERS STUDIO</footer>
+<script>
+const eq=document.getElementById('eq');
+for(let i=0;i<28;i++){const s=document.createElement('span');s.style.setProperty('--d',(i*0.09%1.1).toFixed(2)+'s');s.style.setProperty('--h',(30+Math.abs(Math.sin(i*1.7))*70).toFixed(0)+'%');eq.appendChild(s)}
+</script>
 </body>
 </html>

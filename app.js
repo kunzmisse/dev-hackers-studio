@@ -163,7 +163,7 @@ function renderAudius() {
     play.append(cover, name, artist, duration);
     play.addEventListener('click', () => playTrack(track));
     const actions = document.createElement('div'); actions.className = 'card-actions';
-    const source = document.createElement('a'); source.href = track.archiveUrl; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = 'Voir sur Audius';
+    const source = document.createElement('a'); source.href = track.archiveUrl; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = 'Fiche originale et informations de droits';
     actions.append(source); card.append(play, actions); list.append(card);
   });
 }
@@ -248,7 +248,7 @@ async function playTrack(track) {
     audio.src = track.streamUrl;
     $('pcover').src = track.coverUrl || '';
     $('ptitle').textContent = track.title;
-    $('partist').textContent = track.artist + ' · Audius';
+    $('partist').textContent = track.artist;
     player.hidden = false;
     audio.play().then(() => say(msg, '')).catch(() => say(msg, 'Lecture non disponible pour ce morceau. Essaie de l’ouvrir sur Audius.'));
     renderAudius();
@@ -488,21 +488,24 @@ async function loadAdminPanel() {
 }
 
 function setView(next) {
+  if (next === 'admin' && !isAdmin) next = 'catalogue';
   view = next;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === next));
+  $('cataloguePanel').hidden = next !== 'catalogue' && next !== 'favs';
+  $('audiusPanel').hidden = next !== 'audius';
+  $('archivePanel').hidden = next !== 'archive';
   $('artistPanel').hidden = next !== 'artist';
   $('adminPanel').hidden = next !== 'admin' || !isAdmin;
-  $('title').hidden = next === 'artist' || next === 'admin';
-  if (next === 'catalogue') { say(title, 'Catalogue musical'); render(); }
-  else if (next === 'favs') { say(title, 'Tes favoris'); render(); }
-  else if (next === 'artist') { $('artistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  else if (next === 'admin' && isAdmin) { loadAdminPanel(); $('adminPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  $('catalogueHeading').textContent = next === 'favs' ? 'Ta bibliothèque' : 'Catalogue musical';
+  if (next === 'catalogue' || next === 'favs') { $('q').value = ''; render(); }
+  if (next === 'artist') $('artistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (next === 'admin' && isAdmin) loadAdminPanel();
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-$('search').addEventListener('submit', e => { e.preventDefault(); setView('catalogue'); render(); });
+$('search').addEventListener('submit', e => { e.preventDefault(); view = 'catalogue'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === 'catalogue')); render(); });
 $('audiusSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchAudius($('audiusQuery').value); });
 $('archiveSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchArchive($('archiveQuery').value); });
-$('q').addEventListener('input', () => { if (view !== 'catalogue') setView('catalogue'); render(); });
+$('q').addEventListener('input', () => { if (view !== 'catalogue') { view = 'catalogue'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === 'catalogue')); } render(); });
 
 playBtn.addEventListener('click', () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); });
 audio.addEventListener('play', () => playBtn.textContent = '❚❚');

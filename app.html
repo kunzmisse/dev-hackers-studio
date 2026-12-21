@@ -56,8 +56,21 @@
     <div class="page-heading">
       <p class="eyebrow">TA MUSIQUE, TON ESPACE</p>
       <h1 id="catalogueHeading">Catalogue musical</h1>
-      <p>Retrouve les morceaux publiés sur la plateforme et les titres que tu as ajoutés à ta bibliothèque.</p>
+      <p>Retrouve tes titres, explore de nouveaux sons et lance une écoute en quelques secondes.</p>
     </div>
+    <section class="welcome-shelf" aria-label="Suggestions musicales">
+      <div class="shelf-heading"><div><p class="eyebrow">POUR COMMENCER</p><h2>Qu’est-ce qui te ferait envie ?</h2></div><span class="shelf-note">Des idées avant même de rechercher</span></div>
+      <div class="mood-grid" id="moodSuggestions">
+        <button class="mood-tile mood-rap" data-query="rap français"><span>01 / ÉNERGIE</span><strong>Rap & hip-hop</strong><small>Flow, nouveautés et découvertes</small></button>
+        <button class="mood-tile mood-pop" data-query="pop"><span>02 / GOOD VIBES</span><strong>Pop</strong><small>Des refrains à garder en tête</small></button>
+        <button class="mood-tile mood-electro" data-query="electronic"><span>03 / NIGHT MODE</span><strong>Électro</strong><small>Beats et sons électroniques</small></button>
+        <button class="mood-tile mood-chill" data-query="chill"><span>04 / SLOW DOWN</span><strong>Chill</strong><small>Une ambiance plus tranquille</small></button>
+      </div>
+    </section>
+    <section class="recommendation-shelf">
+      <div class="shelf-heading"><div><p class="eyebrow">À ÉCOUTER</p><h2>Les derniers titres ajoutés</h2></div><span class="shelf-note">Sélection de la communauté</span></div>
+      <div id="homeRecommendations" class="recommendation-row"><p class="muted">Les titres publiés apparaîtront ici.</p></div>
+    </section>
     <form id="search" class="search-panel" role="search">
       <label for="q">Rechercher dans ta bibliothèque</label>
       <div class="search-row"><input id="q" type="search" placeholder="Titre ou nom d’artiste" aria-label="Rechercher dans ta bibliothèque"><button type="submit">Rechercher</button></div>
@@ -117,6 +130,13 @@
   <section id="adminPanel" class="page-panel" hidden>
     <div class="page-heading"><p class="eyebrow">GESTION DE LA PLATEFORME</p><h1>Administration</h1><p>Modération des artistes, des publications et des signalements.</p></div>
     <p id="adminStatus" class="msg" aria-live="polite">Chargement des outils d’administration…</p>
+    <section class="admin-overview" aria-label="Vue d’ensemble">
+      <article class="admin-stat"><span>Artistes</span><strong id="adminArtistCount">—</strong><small>Profils enregistrés</small></article>
+      <article class="admin-stat"><span>Morceaux</span><strong id="adminTrackCount">—</strong><small>Publications reçues</small></article>
+      <article class="admin-stat"><span>À modérer</span><strong id="adminPendingCount">—</strong><small>Artistes et titres en attente</small></article>
+      <article class="admin-stat"><span>Signalements</span><strong id="adminReportCount">—</strong><small>Dossiers ouverts</small></article>
+    </section>
+    <div class="admin-toolbar"><label for="adminFilter">Filtrer le tableau de bord</label><input id="adminFilter" type="search" placeholder="Nom d’artiste, titre ou motif…"><button type="button" id="adminRefresh" class="secondary">Actualiser</button></div>
     <h3>Demandes de profils artistes</h3><div id="adminArtists" class="admin-list"></div>
     <h3>Morceaux à modérer et catalogue</h3><div id="adminTracks" class="admin-list"></div>
     <h3>Signalements</h3><div id="adminReports" class="admin-list"></div>

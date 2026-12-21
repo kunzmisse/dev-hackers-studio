@@ -21,12 +21,24 @@
 <nav class="tabs">
   <button class="tab on" data-view="trends">Tendances</button>
   <button class="tab" data-view="favs">Favoris</button>
+  <button class="tab" data-view="spotify">Spotify</button>
   <button class="tab" data-view="soon">Publier un son</button>
 </nav>
 
 <main>
   <h2 id="title">Tendances du moment</h2>
   <p id="msg" class="msg"></p>
+  <section id="spotifyPanel" class="spotify-panel" hidden>
+    <h3>Écouter avec Spotify</h3>
+    <p>Colle un lien Spotify de morceau, album, playlist ou artiste pour utiliser le lecteur officiel.</p>
+    <form id="spotifyForm" class="spotify-form">
+      <input id="spotifyUrl" type="url" placeholder="https://open.spotify.com/track/…" aria-label="Lien Spotify" required>
+      <button type="submit">Charger</button>
+    </form>
+    <p id="spotifyMsg" class="msg" aria-live="polite">La lecture disponible dépend de Spotify et du compte connecté.</p>
+    <div id="spotifyEmbed" class="spotify-embed"></div>
+    <a id="spotifyOpen" class="spotify-open" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">Ouvrir Spotify</a>
+  </section>
   <div id="grid" class="grid"></div>
 </main>
 

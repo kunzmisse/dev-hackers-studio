@@ -225,6 +225,66 @@ function renderAudius() {
 }
 
 
+async function searchPlatforms(query) {
+  const status = $('platformStatus');
+  const youtubeList = $('youtubeGrid');
+  const spotifyList = $('spotifyGrid');
+  youtubeList.replaceChildren();
+  spotifyList.replaceChildren();
+  const term = String(query || '').trim();
+  if (!term) { say(status, 'Saisis un titre, un artiste ou un style.'); return; }
+  if (!user) {
+    say(status, 'Connecte-toi pour utiliser la recherche sécurisée YouTube + Spotify.');
+    return;
+  }
+  say(status, 'Recherche dans YouTube et Spotify…');
+  const { data, error } = await db.functions.invoke('platform-search', { body: { query: term } });
+  if (error || data?.error) {
+    say(status, 'Recherche indisponible : ' + (data?.error || error?.message || 'erreur inconnue'));
+    return;
+  }
+
+  const renderResults = (items, target, platform) => {
+    (items || []).forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'card platform-card';
+      const link = document.createElement('a');
+      link.className = 'track-open platform-result-link';
+      link.href = item.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const cover = document.createElement('img');
+      cover.alt = '';
+      cover.loading = 'lazy';
+      cover.src = item.image || '';
+      if (!item.image) cover.hidden = true;
+      const title = document.createElement('strong');
+      title.textContent = item.title || 'Sans titre';
+      const artist = document.createElement('span');
+      artist.textContent = item.artist || platform;
+      link.append(cover, title, artist);
+      if (item.album) {
+        const album = document.createElement('small');
+        album.textContent = item.album;
+        link.append(album);
+      }
+      card.append(link);
+      target.append(card);
+    });
+  };
+  renderResults(data.youtube?.results, youtubeList, 'YouTube');
+  renderResults(data.spotify?.results, spotifyList, 'Spotify');
+  const youtubeCount = data.youtube?.results?.length || 0;
+  const spotifyCount = data.spotify?.results?.length || 0;
+  const missing = [];
+  if (!data.setup?.youtube) missing.push('YouTube');
+  if (!data.setup?.spotify) missing.push('Spotify');
+  let message = youtubeCount + ' résultat(s) YouTube · ' + spotifyCount + ' résultat(s) Spotify.';
+  if (missing.length) message += ' Configuration manquante : ' + missing.join(' et ') + '.';
+  if (!youtubeCount && !spotifyCount && !missing.length) message += ' Aucun résultat trouvé.';
+  say(status, message);
+}
+
 async function searchArchive(query) {
   const status = $('archiveStatus'), list = $('archiveGrid');
   list.replaceChildren();
@@ -587,6 +647,7 @@ document.querySelectorAll('[data-discover-query]').forEach(button => button.addE
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('search').addEventListener('submit', e => { e.preventDefault(); view = 'catalogue'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === 'catalogue')); render(); });
 $('audiusSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchAudius($('audiusQuery').value); });
+$('platformSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchPlatforms($('platformQuery').value); });
 $('archiveSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchArchive($('archiveQuery').value); });
 $('q').addEventListener('input', () => { if (view !== 'catalogue') { view = 'catalogue'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === 'catalogue')); } render(); });
 

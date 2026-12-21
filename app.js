@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const grid = $('grid'), msg = $('msg'), title = $('title');
 const audio = $('audio'), player = $('player'), playBtn = $('play'), bar = $('bar');
+const spotifyPanel = $('spotifyPanel');
 
 let list = [];      // morceaux affichés
 let current = null; // morceau en lecture
@@ -32,6 +33,7 @@ const simplify = t => ({
 });
 
 async function load(url, heading) {
+  spotifyPanel.hidden = true;
   title.textContent = heading;
   msg.textContent = 'Chargement…';
   grid.replaceChildren();
@@ -100,6 +102,7 @@ audio.addEventListener('ended', () => {
 });
 
 function showFavs() {
+  spotifyPanel.hidden = true;
   title.textContent = 'Tes favoris';
   list = favs;
   msg.textContent = list.length ? '' : 'Pas encore de favori. Appuie sur le cœur d’un morceau pour l’ajouter.';
@@ -111,7 +114,14 @@ function setView(v) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (v === 'trends') load('https://api.deezer.com/chart/0/tracks?limit=30', 'Tendances du moment');
   else if (v === 'favs') showFavs();
+  else if (v === 'spotify') {
+    audio.pause(); player.hidden = true; list = []; grid.replaceChildren();
+    spotifyPanel.hidden = false;
+    title.textContent = 'Spotify — lecteur officiel';
+    msg.textContent = 'Colle un lien Spotify pour charger le lecteur.';
+  }
   else {
+    spotifyPanel.hidden = true;
     title.textContent = 'Publier un son';
     list = []; grid.replaceChildren();
     msg.textContent = 'Bientôt : crée ton compte artiste, envoie tes morceaux et ouvre ta page pro.';
@@ -126,6 +136,22 @@ $('search').addEventListener('submit', e => {
   view = 'search';
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
   load('https://api.deezer.com/search?limit=30&q=' + encodeURIComponent(q), 'Résultats pour « ' + q + ' »');
+});
+
+$('spotifyForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const raw = $('spotifyUrl').value.trim();
+  const match = raw.match(/^https?:\/\/open\.spotify\.com\/(track|album|playlist|artist)\/([A-Za-z0-9]+)/i);
+  if (!match) { $('spotifyMsg').textContent = 'Lien Spotify non reconnu.'; $('spotifyEmbed').replaceChildren(); return; }
+  const type = match[1].toLowerCase(), id = match[2];
+  const cleanUrl = 'https://open.spotify.com/' + type + '/' + id;
+  const frame = document.createElement('iframe');
+  frame.title = 'Lecteur Spotify'; frame.src = 'https://open.spotify.com/embed/' + type + '/' + id + '?utm_source=generator&theme=0';
+  frame.width = '100%'; frame.height = type === 'track' ? '152' : '352'; frame.style.border = '0';
+  frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  frame.loading = 'lazy'; frame.setAttribute('allowfullscreen', '');
+  $('spotifyEmbed').replaceChildren(frame); $('spotifyOpen').href = cleanUrl;
+  $('spotifyMsg').textContent = 'Lecteur Spotify chargé. La lecture disponible et sa durée sont déterminées par Spotify.';
 });
 
 setView('trends');

@@ -12,24 +12,26 @@
 <body>
 <header class="top">
   <a class="logo" href="index.html" style="text-decoration:none;color:inherit">DEV<b>HACKERS</b>STUDIO</a>
-  <form id="search" role="search">
-    <input id="q" type="search" placeholder="Chercher un titre ou un artiste" aria-label="Recherche">
-    <button type="submit">Chercher</button>
-  </form>
+  <div class="top-actions">
+    <span class="top-caption">PLATEFORME MUSICALE</span>
+  </div>
+<button id="signOut" class="secondary" hidden>Déconnexion</button>
 </header>
 
-<nav class="tabs" aria-label="Navigation">
-  <button class="tab on" data-view="catalogue">Catalogue</button>
+<nav class="tabs" aria-label="Navigation principale">
+  <button class="tab on" data-view="catalogue">Bibliothèque</button>
+  <button class="tab" data-view="audius">Découvrir</button>
+  <button class="tab" data-view="archive">Archives libres</button>
   <button class="tab" data-view="favs">Favoris</button>
   <button class="tab" data-view="artist">Espace artiste</button>
   <button class="tab admin-tab" data-view="admin" id="adminTab" hidden>Administration</button>
 </nav>
 
 <main>
-  <section class="account-panel" id="accountPanel">
+  <section class="account-panel account-shell" id="accountPanel">
     <div class="account-head">
-      <div><h2>Ton compte musical</h2><p class="muted">Connecte-toi pour enregistrer tes favoris ou proposer tes morceaux.</p></div>
-      <button id="signOut" class="secondary" hidden>Déconnexion</button>
+      <div><p class="eyebrow">ESPACE PERSONNEL</p><h2>Ton compte musical</h2><p class="muted">Connecte-toi pour enregistrer tes favoris ou proposer tes morceaux.</p></div>
+      
     </div>
     <p id="accountStatus" class="msg" aria-live="polite"></p>
     <div id="authForms" class="auth-grid">
@@ -47,75 +49,83 @@
         <button type="submit">Créer mon compte</button>
       </form>
     </div>
-    <p class="fineprint">Ne partage jamais ton mot de passe. Si tu es mineur, demande l’accord d’un parent ou responsable légal avant de créer un profil public ou de publier de la musique.</p>
+    <p class="fineprint">Ne partage jamais ton mot de passe. Demande l’accord d’un parent ou responsable légal avant de créer un profil public ou de publier de la musique.</p>
   </section>
 
-  <section id="artistPanel" class="account-panel" hidden>
-    <h2>Espace professionnel artiste</h2>
+  <section id="cataloguePanel" class="page-panel">
+    <div class="page-heading">
+      <p class="eyebrow">TA MUSIQUE, TON ESPACE</p>
+      <h1 id="catalogueHeading">Catalogue musical</h1>
+      <p>Retrouve les morceaux publiés sur la plateforme et les titres que tu as ajoutés à ta bibliothèque.</p>
+    </div>
+    <form id="search" class="search-panel" role="search">
+      <label for="q">Rechercher dans ta bibliothèque</label>
+      <div class="search-row"><input id="q" type="search" placeholder="Titre ou nom d’artiste" aria-label="Rechercher dans ta bibliothèque"><button type="submit">Rechercher</button></div>
+    </form>
+    <p id="msg" class="msg" aria-live="polite">Chargement du catalogue…</p>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section class="page-panel" id="audiusPanel" hidden>
+    <div class="page-heading">
+      <p class="eyebrow">DÉCOUVERTE</p>
+      <h1>Explorer les artistes</h1>
+      <p>Un espace indépendant pour rechercher des titres et découvrir de nouveaux univers musicaux.</p>
+    </div>
+    <form id="audiusSearchForm" class="search-panel">
+      <label for="audiusQuery">Recherche découverte</label>
+      <div class="search-row"><input id="audiusQuery" type="search" maxlength="120" placeholder="Un titre, un artiste ou un style"><button type="submit">Explorer</button></div>
+    </form>
+    <p id="audiusStatus" class="msg" aria-live="polite">Saisis une recherche pour commencer.</p>
+    <div id="audiusGrid" class="grid"></div>
+  </section>
+
+  <section class="page-panel" id="archivePanel" hidden>
+    <div class="page-heading">
+      <p class="eyebrow">COLLECTION PATRIMONIALE</p>
+      <h1>Archives musicales libres</h1>
+      <p>Recherche des enregistrements signalés comme domaine public ou CC0. Les droits doivent être vérifiés sur chaque fiche d’origine.</p>
+    </div>
+    <form id="archiveSearchForm" class="search-panel">
+      <label for="archiveQuery">Recherche dans les archives</label>
+      <div class="search-row"><input id="archiveQuery" type="search" maxlength="120" placeholder="Compositeur, titre ou genre"><button type="submit">Rechercher</button></div>
+    </form>
+    <p id="archiveStatus" class="msg" aria-live="polite">Saisis une recherche pour explorer les archives.</p>
+    <div id="archiveGrid" class="grid"></div>
+  </section>
+
+  <section id="artistPanel" class="page-panel" hidden>
+    <div class="page-heading"><p class="eyebrow">CRÉATION & PUBLICATION</p><h1>Espace artiste</h1><p>Gère ton profil et propose tes propres morceaux à la plateforme.</p></div>
     <p id="artistStatus" class="msg" aria-live="polite">Connecte-toi pour accéder à ton espace artiste.</p>
     <form id="artistForm" class="form-card">
-      <h3>Profil artiste</h3>
-      <label for="artistName">Nom d’artiste</label><input id="artistName" maxlength="80" required>
+      <h3>Profil artiste</h3><label for="artistName">Nom d’artiste</label><input id="artistName" maxlength="80" required>
       <label for="artistBio">Biographie</label><textarea id="artistBio" maxlength="1200" rows="3" placeholder="Présente ton univers musical…"></textarea>
       <button type="submit">Enregistrer mon profil</button>
     </form>
     <form id="uploadForm" class="form-card">
-      <h3>Publier un morceau complet</h3>
-      <label for="trackTitle">Titre</label><input id="trackTitle" maxlength="120" required>
+      <h3>Publier un morceau</h3><label for="trackTitle">Titre</label><input id="trackTitle" maxlength="120" required>
       <label for="trackDescription">Description</label><textarea id="trackDescription" maxlength="2000" rows="2"></textarea>
       <label for="audioFile">Fichier audio (maximum 50 Mo)</label><input id="audioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/flac" required>
       <label for="coverFile">Pochette (facultatif, 5 Mo maximum)</label><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp">
       <label class="checkline"><input id="rightsCheck" type="checkbox" required> Je confirme être titulaire des droits sur ce morceau ou disposer des autorisations nécessaires à sa diffusion.</label>
       <button type="submit">Envoyer pour vérification</button>
-      <p class="fineprint">Les nouveaux morceaux restent privés jusqu’à leur validation. Formats audio acceptés : MP3, MP4/M4A, AAC, OGG, WAV et FLAC.</p>
+      <p class="fineprint">Les nouveaux morceaux restent privés jusqu’à leur validation.</p>
     </form>
-    <h3>Mes morceaux</h3>
-    <div id="myTracks" class="track-list"></div>
+    <h3>Mes morceaux</h3><div id="myTracks" class="track-list"></div>
   </section>
 
-  <section id="adminPanel" class="account-panel admin-panel" hidden>
-    <h2>Administration DEV HACKERS STUDIO</h2>
+  <section id="adminPanel" class="page-panel" hidden>
+    <div class="page-heading"><p class="eyebrow">GESTION DE LA PLATEFORME</p><h1>Administration</h1><p>Modération des artistes, des publications et des signalements.</p></div>
     <p id="adminStatus" class="msg" aria-live="polite">Chargement des outils d’administration…</p>
     <h3>Demandes de profils artistes</h3><div id="adminArtists" class="admin-list"></div>
     <h3>Morceaux à modérer et catalogue</h3><div id="adminTracks" class="admin-list"></div>
     <h3>Signalements</h3><div id="adminReports" class="admin-list"></div>
   </section>
-  <h2 id="title">Catalogue musical</h2>
-  <p id="msg" class="msg" aria-live="polite">Chargement du catalogue…</p>
-  <div id="grid" class="grid"></div>
-
-  <section class="account-panel" id="audiusPanel">
-    <h2>Catalogue ouvert — Audius</h2>
-    <p class="muted">Recherche et écoute des morceaux publiés sur Audius. Le catalogue est surtout composé d’artistes indépendants et ne remplace pas les catalogues commerciaux sous licence.</p>
-    <form id="audiusSearchForm" class="form-actions">
-      <input id="audiusQuery" type="search" maxlength="120" placeholder="Rechercher un artiste, un titre ou un style" aria-label="Rechercher sur Audius">
-      <button type="submit">Rechercher sur Audius</button>
-    </form>
-    <p id="audiusStatus" class="msg" aria-live="polite">Recherche disponible sans créer de compte développeur pour les requêtes publiques en lecture seule.</p>
-    <div id="audiusGrid" class="grid"></div>
-  </section>
-
-  <section class="account-panel" id="archivePanel">
-    <h2>Archives musicales libres</h2>
-    <p class="muted">Recherche de fichiers audio complets signalés comme domaine public ou CC0 dans Internet Archive. Ce catalogue ne contient pas nécessairement les titres commerciaux connus.</p>
-    <form id="archiveSearchForm" class="form-actions">
-      <input id="archiveQuery" type="search" maxlength="120" placeholder="Rechercher dans les archives musicales" aria-label="Rechercher dans les archives musicales">
-      <button type="submit">Explorer les archives</button>
-    </form>
-    <p id="archiveStatus" class="msg" aria-live="polite">Lance une recherche pour explorer les enregistrements libres.</p>
-    <div id="archiveGrid" class="grid"></div>
-  </section>
-
 
   <form id="reportForm" class="form-card report-card" hidden>
-    <h3>Signaler un morceau</h3>
-    <p id="reportTrackName" class="muted"></p>
+    <h3>Signaler un morceau</h3><p id="reportTrackName" class="muted"></p>
     <label for="reportReason">Motif du signalement</label>
-    <select id="reportReason" required>
-      <option value="Droits d’auteur">Droits d’auteur</option>
-      <option value="Contenu trompeur">Contenu trompeur</option>
-      <option value="Autre problème">Autre problème</option>
-    </select>
+    <select id="reportReason" required><option value="Droits d’auteur">Droits d’auteur</option><option value="Contenu trompeur">Contenu trompeur</option><option value="Autre problème">Autre problème</option></select>
     <label for="reportDetails">Détails (facultatif)</label><textarea id="reportDetails" rows="2" maxlength="1500"></textarea>
     <div class="form-actions"><button type="submit">Envoyer le signalement</button><button type="button" id="cancelReport" class="secondary">Annuler</button></div>
   </form>

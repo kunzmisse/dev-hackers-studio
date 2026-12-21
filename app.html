@@ -84,6 +84,18 @@
   <p id="msg" class="msg" aria-live="polite">Chargement du catalogue…</p>
   <div id="grid" class="grid"></div>
 
+  <section class="account-panel" id="archivePanel">
+    <h2>Archives musicales libres</h2>
+    <p class="muted">Recherche de fichiers audio complets signalés comme domaine public ou CC0 dans Internet Archive. Ce catalogue ne contient pas nécessairement les titres commerciaux connus.</p>
+    <form id="archiveSearchForm" class="form-actions">
+      <input id="archiveQuery" type="search" maxlength="120" placeholder="Rechercher dans les archives musicales" aria-label="Rechercher dans les archives musicales">
+      <button type="submit">Explorer les archives</button>
+    </form>
+    <p id="archiveStatus" class="msg" aria-live="polite">Lance une recherche pour explorer les enregistrements libres.</p>
+    <div id="archiveGrid" class="grid"></div>
+  </section>
+
+
   <form id="reportForm" class="form-card report-card" hidden>
     <h3>Signaler un morceau</h3>
     <p id="reportTrackName" class="muted"></p>

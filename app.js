@@ -328,6 +328,7 @@ async function loadAdminPanel() {
   ])));
   if (!(artists.data||[]).length) artistList.textContent='Aucune demande artiste.';
   (tracks.data||[]).forEach(t => trackList.append(adminRow(t.title, 'Artiste : '+(t.dhs_artist_profiles?.artist_name||'Inconnu')+' · Statut : '+t.status, [
+    {label:'Écouter',run:()=>playTrack(t)},
     {label:'Publier',run:()=>runAdminAction('dhs_admin_set_track_status',{p_track_id:t.id,p_status:'published'},'Morceau publié.')},
     {label:'Refuser',run:()=>runAdminAction('dhs_admin_set_track_status',{p_track_id:t.id,p_status:'rejected'},'Morceau refusé.')},
     {label:'Retirer',run:()=>runAdminAction('dhs_admin_set_track_status',{p_track_id:t.id,p_status:'removed'},'Morceau retiré du catalogue.')}

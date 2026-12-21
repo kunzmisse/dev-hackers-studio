@@ -106,6 +106,16 @@
         <button type="button" data-discover-query="K-pop">K-pop</button>
       </div></div>
     </section>
+    <form id="platformSearchForm" class="search-panel platform-search-panel">
+      <label for="platformQuery">Recherche sur YouTube et Spotify</label>
+      <div class="search-row"><input id="platformQuery" type="search" maxlength="120" placeholder="Ex. Mbolé Cameroun, Makossa, Afrobeats, artiste…" required><button type="submit">Rechercher partout</button></div>
+      <p class="fineprint">Recherche officielle des catalogues. Les résultats s’ouvrent sur leur plateforme d’origine ; l’écoute et les droits restent gérés par YouTube et Spotify.</p>
+    </form>
+    <p id="platformStatus" class="msg" aria-live="polite">Recherche YouTube + Spotify prête à être configurée.</p>
+    <div class="platform-results">
+      <section><h2>YouTube</h2><div id="youtubeGrid" class="grid"></div></section>
+      <section><h2>Spotify</h2><div id="spotifyGrid" class="grid"></div></section>
+    </div>
     <form id="audiusSearchForm" class="search-panel">
       <label for="audiusQuery">Recherche mondiale · titre, artiste, pays ou style</label>
       <div class="search-row"><input id="audiusQuery" type="search" maxlength="120" placeholder="Ex. Mbolé Cameroun, Makossa, Afrobeats, un artiste…"><button type="submit">Explorer</button></div>

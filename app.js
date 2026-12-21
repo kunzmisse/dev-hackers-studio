@@ -5,7 +5,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const grid = $('grid'), msg = $('msg'), title = $('title');
 const audio = $('audio'), player = $('player'), playBtn = $('play'), bar = $('bar');
-let session = null, user = null, allTracks = [], current = null, view = 'catalogue', reportTrack = null;
+let session = null, user = null, allTracks = [], current = null, view = 'catalogue', reportTrack = null, isAdmin = false;
 let favIds = new Set();
 
 const say = (el, text) => { el.textContent = text || ''; };
@@ -38,9 +38,16 @@ async function refreshAuth() {
   say($('accountStatus'), user ? 'Connecté. Ton compte auditeur est prêt.' : 'Connecte-toi ou crée un compte pour utiliser toutes les fonctions.');
   if (user) {
     await ensureProfile();
+    const adminCheck = await db.from('dhs_admins').select('user_id').eq('user_id', user.id).maybeSingle();
+    isAdmin = !!adminCheck.data;
+    $('adminTab').hidden = !isAdmin;
+    if (!isAdmin && view === 'admin') setView('catalogue');
     await loadFavorites();
     await loadArtistProfile();
   } else {
+    isAdmin = false;
+    $('adminTab').hidden = true;
+    $('adminPanel').hidden = true;
     favIds = new Set();
     $('artistStatus').textContent = 'Connecte-toi pour accéder à ton espace artiste.';
     $('artistForm').hidden = true;
@@ -272,14 +279,78 @@ $('reportForm').addEventListener('submit', async e => {
   if (!error) { $('reportForm').reset(); $('reportForm').hidden = true; reportTrack = null; }
 });
 
+
+function adminButton(label, callback) {
+  const button = document.createElement('button');
+  button.className = 'admin-action';
+  button.textContent = label;
+  button.addEventListener('click', callback);
+  return button;
+}
+function adminRow(titleText, detailText, actions) {
+  const row = document.createElement('article');
+  row.className = 'admin-row';
+  const info = document.createElement('div');
+  const titleEl = document.createElement('strong'); titleEl.textContent = titleText;
+  const detail = document.createElement('p'); detail.textContent = detailText || '';
+  info.append(titleEl, detail);
+  const controls = document.createElement('div'); controls.className = 'admin-actions';
+  actions.forEach(a => controls.append(adminButton(a.label, a.run)));
+  row.append(info, controls);
+  return row;
+}
+async function runAdminAction(fn, args, successText) {
+  say($('adminStatus'), 'Mise à jour…');
+  const { error } = await db.rpc(fn, args);
+  if (error) { say($('adminStatus'), error.message); return; }
+  say($('adminStatus'), successText);
+  await loadAdminPanel();
+  await loadTracks();
+}
+async function loadAdminPanel() {
+  if (!isAdmin) return;
+  say($('adminStatus'), 'Chargement des demandes, morceaux et signalements…');
+  const [artists, tracks, reports] = await Promise.all([
+    db.from('dhs_artist_profiles').select('user_id,artist_name,bio,review_status,created_at').order('created_at',{ascending:false}),
+    db.from('dhs_tracks').select('id,title,status,artist_id,created_at,dhs_artist_profiles(artist_name)').order('created_at',{ascending:false}),
+    db.from('dhs_reports').select('id,reason,details,status,created_at,dhs_tracks(title)').order('created_at',{ascending:false})
+  ]);
+  if (artists.error || tracks.error || reports.error) {
+    say($('adminStatus'), artists.error?.message || tracks.error?.message || reports.error?.message || 'Erreur de chargement.');
+    return;
+  }
+  const artistList=$('adminArtists'), trackList=$('adminTracks'), reportList=$('adminReports');
+  artistList.replaceChildren(); trackList.replaceChildren(); reportList.replaceChildren();
+  (artists.data||[]).forEach(a => artistList.append(adminRow(a.artist_name, 'Statut : '+a.review_status+' · '+(a.bio||'Sans biographie'), [
+    {label:'Approuver',run:()=>runAdminAction('dhs_admin_set_artist_status',{p_user_id:a.user_id,p_status:'approved'},'Artiste approuvé.')},
+    {label:'Refuser',run:()=>runAdminAction('dhs_admin_set_artist_status',{p_user_id:a.user_id,p_status:'rejected'},'Profil refusé.')},
+    {label:'Suspendre',run:()=>runAdminAction('dhs_admin_set_artist_status',{p_user_id:a.user_id,p_status:'suspended'},'Artiste suspendu.')}
+  ])));
+  if (!(artists.data||[]).length) artistList.textContent='Aucune demande artiste.';
+  (tracks.data||[]).forEach(t => trackList.append(adminRow(t.title, 'Artiste : '+(t.dhs_artist_profiles?.artist_name||'Inconnu')+' · Statut : '+t.status, [
+    {label:'Publier',run:()=>runAdminAction('dhs_admin_set_track_status',{p_track_id:t.id,p_status:'published'},'Morceau publié.')},
+    {label:'Refuser',run:()=>runAdminAction('dhs_admin_set_track_status',{p_track_id:t.id,p_status:'rejected'},'Morceau refusé.')},
+    {label:'Retirer',run:()=>runAdminAction('dhs_admin_set_track_status',{p_track_id:t.id,p_status:'removed'},'Morceau retiré du catalogue.')}
+  ])));
+  if (!(tracks.data||[]).length) trackList.textContent='Aucun morceau envoyé.';
+  (reports.data||[]).forEach(r => reportList.append(adminRow(r.reason+' — '+(r.dhs_tracks?.title||'Morceau supprimé'), 'Statut : '+r.status+' · '+(r.details||'Sans détail'), [
+    {label:'En cours',run:()=>runAdminAction('dhs_admin_set_report_status',{p_report_id:r.id,p_status:'reviewing'},'Signalement en cours de traitement.')},
+    {label:'Clôturer',run:()=>runAdminAction('dhs_admin_set_report_status',{p_report_id:r.id,p_status:'closed'},'Signalement clôturé.')}
+  ])));
+  if (!(reports.data||[]).length) reportList.textContent='Aucun signalement.';
+  say($('adminStatus'), 'Administration chargée. Les changements sont enregistrés dans Supabase.');
+}
+
 function setView(next) {
   view = next;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === next));
   $('artistPanel').hidden = next !== 'artist';
-  $('title').hidden = next === 'artist';
+  $('adminPanel').hidden = next !== 'admin' || !isAdmin;
+  $('title').hidden = next === 'artist' || next === 'admin';
   if (next === 'catalogue') { say(title, 'Catalogue musical'); render(); }
   else if (next === 'favs') { say(title, 'Tes favoris'); render(); }
-  else { $('artistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else if (next === 'artist') { $('artistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else if (next === 'admin' && isAdmin) { loadAdminPanel(); $('adminPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('search').addEventListener('submit', e => { e.preventDefault(); setView('catalogue'); render(); });

@@ -143,11 +143,11 @@ async function searchAudius(query) {
   const status = $('audiusStatus'), list = $('audiusGrid');
   list.replaceChildren();
   if (!query.trim()) { say(status, 'Saisis un titre, un artiste ou un genre.'); return; }
-  say(status, 'Recherche dans le catalogue ouvert Audius…');
+  say(status, 'Recherche des morceaux disponibles pour « ' + query.trim() + ' »…');
   try {
     const url = new URL('https://api.audius.co/v1/tracks/search');
     url.searchParams.set('query', query.trim());
-    url.searchParams.set('limit', '30');
+    url.searchParams.set('limit', '50');
     const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('Le catalogue Audius ne répond pas (' + response.status + ').');
     const payload = await response.json();
@@ -165,7 +165,7 @@ async function searchAudius(query) {
     }));
     renderAudius();
     say(status, audiusTracks.length
-      ? audiusTracks.length + ' morceau(x) trouvé(s). Les titres disponibles dépendent des artistes présents sur Audius.'
+      ? audiusTracks.length + ' résultat(s) affiché(s). Utilise ▶ pour écouter un titre complet lorsque le flux est disponible. La disponibilité dépend des artistes présents dans le catalogue.'
       : 'Aucun morceau trouvé pour cette recherche.');
   } catch (error) {
     say(status, (error.message || 'Recherche impossible.') + ' Tu peux aussi ouvrir Audius directement.');
@@ -544,6 +544,12 @@ $('adminFilter')?.addEventListener('input', () => {
   });
 });
 $('adminRefresh')?.addEventListener('click', () => loadAdminPanel());
+document.querySelectorAll('[data-discover-query]').forEach(button => button.addEventListener('click', () => {
+  const query = button.dataset.discoverQuery || '';
+  setView('audius');
+  $('audiusQuery').value = query;
+  searchAudius(query);
+}));
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('search').addEventListener('submit', e => { e.preventDefault(); view = 'catalogue'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === 'catalogue')); render(); });
 $('audiusSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchAudius($('audiusQuery').value); });

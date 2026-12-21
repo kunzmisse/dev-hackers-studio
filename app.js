@@ -5,7 +5,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const grid = $('grid'), msg = $('msg'), title = $('title');
 const audio = $('audio'), player = $('player'), playBtn = $('play'), bar = $('bar');
-let session = null, user = null, allTracks = [], archiveTracks = [], current = null, view = 'catalogue', reportTrack = null, isAdmin = false;
+let session = null, user = null, allTracks = [], archiveTracks = [], audiusTracks = [], current = null, view = 'catalogue', reportTrack = null, isAdmin = false;
 let favIds = new Set();
 
 const say = (el, text) => { el.textContent = text || ''; };
@@ -117,6 +117,58 @@ function render() {
 }
 
 
+async function searchAudius(query) {
+  const status = $('audiusStatus'), list = $('audiusGrid');
+  list.replaceChildren();
+  if (!query.trim()) { say(status, 'Saisis un titre, un artiste ou un genre.'); return; }
+  say(status, 'Recherche dans le catalogue ouvert Audius…');
+  try {
+    const url = new URL('https://api.audius.co/v1/tracks/search');
+    url.searchParams.set('query', query.trim());
+    url.searchParams.set('limit', '30');
+    const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Le catalogue Audius ne répond pas (' + response.status + ').');
+    const payload = await response.json();
+    if (payload.error) throw new Error(payload.error);
+    audiusTracks = (payload.data || []).filter(t => t && t.id && t.title).map(t => ({
+      id: 'audius-' + t.id,
+      source: 'audius',
+      audiusId: t.id,
+      title: t.title,
+      artist: t.user?.name || 'Artiste Audius',
+      duration: Number(t.duration) || null,
+      coverUrl: typeof t.artwork === 'string' ? t.artwork : (t.artwork?.['480x480'] || t.artwork?.['150x150'] || ''),
+      streamUrl: 'https://api.audius.co/v1/tracks/' + encodeURIComponent(t.id) + '/stream',
+      archiveUrl: t.permalink || 'https://audius.co'
+    }));
+    renderAudius();
+    say(status, audiusTracks.length
+      ? audiusTracks.length + ' morceau(x) trouvé(s). Les titres disponibles dépendent des artistes présents sur Audius.'
+      : 'Aucun morceau trouvé pour cette recherche.');
+  } catch (error) {
+    say(status, (error.message || 'Recherche impossible.') + ' Tu peux aussi ouvrir Audius directement.');
+  }
+}
+function renderAudius() {
+  const list = $('audiusGrid');
+  list.replaceChildren();
+  audiusTracks.forEach(track => {
+    const card = document.createElement('article'); card.className = 'card' + (current?.id === track.id ? ' now' : '');
+    const play = document.createElement('button'); play.className = 'track-open';
+    const cover = document.createElement('img'); cover.alt = ''; cover.loading = 'lazy'; cover.src = track.coverUrl;
+    cover.onerror = () => { cover.hidden = true; };
+    const name = document.createElement('strong'); name.textContent = track.title;
+    const artist = document.createElement('span'); artist.textContent = track.artist;
+    const duration = document.createElement('small'); duration.textContent = track.duration ? formatTime(track.duration) : 'Morceau complet si disponible';
+    play.append(cover, name, artist, duration);
+    play.addEventListener('click', () => playTrack(track));
+    const actions = document.createElement('div'); actions.className = 'card-actions';
+    const source = document.createElement('a'); source.href = track.archiveUrl; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = 'Voir sur Audius';
+    actions.append(source); card.append(play, actions); list.append(card);
+  });
+}
+
+
 async function searchArchive(query) {
   const status = $('archiveStatus'), list = $('archiveGrid');
   list.replaceChildren();
@@ -192,6 +244,16 @@ function renderArchive() {
 async function playTrack(track) {
   current = track;
   say(msg, 'Préparation de la lecture…');
+  if (track.source === 'audius') {
+    audio.src = track.streamUrl;
+    $('pcover').src = track.coverUrl || '';
+    $('ptitle').textContent = track.title;
+    $('partist').textContent = track.artist + ' · Audius';
+    player.hidden = false;
+    audio.play().then(() => say(msg, '')).catch(() => say(msg, 'Lecture non disponible pour ce morceau. Essaie de l’ouvrir sur Audius.'));
+    renderAudius();
+    return;
+  }
   if (track.source === 'archive') {
     audio.src = track.audioUrl;
     $('pcover').src = track.coverUrl;
@@ -438,6 +500,7 @@ function setView(next) {
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('search').addEventListener('submit', e => { e.preventDefault(); setView('catalogue'); render(); });
+$('audiusSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchAudius($('audiusQuery').value); });
 $('archiveSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchArchive($('archiveQuery').value); });
 $('q').addEventListener('input', () => { if (view !== 'catalogue') setView('catalogue'); render(); });
 

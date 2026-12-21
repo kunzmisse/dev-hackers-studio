@@ -78,9 +78,31 @@ async function loadTracks() {
   }
   allTracks = data || [];
   say(msg, allTracks.length ? '' : 'Le catalogue est prêt, mais aucun morceau complet n’a encore été validé. Les morceaux publiés par les artistes apparaîtront ici.');
+  renderHomeRecommendations();
   render();
 }
 
+function renderHomeRecommendations() {
+  const shelf = $('homeRecommendations');
+  if (!shelf) return;
+  shelf.replaceChildren();
+  const picks = allTracks.slice(0, 8);
+  if (!picks.length) {
+    const empty = document.createElement('p'); empty.className = 'muted';
+    empty.textContent = 'Les premiers titres validés par les artistes apparaîtront ici.';
+    shelf.append(empty); return;
+  }
+  picks.forEach(track => {
+    const item = document.createElement('button'); item.className = 'recommendation-card';
+    const cover = document.createElement('img'); cover.alt = ''; cover.loading = 'lazy';
+    cover.src = track.cover_path ? db.storage.from('dhs-covers').getPublicUrl(track.cover_path).data.publicUrl : '';
+    const title = document.createElement('strong'); title.textContent = track.title;
+    const artist = document.createElement('span'); artist.textContent = track.dhs_artist_profiles?.artist_name || 'Artiste';
+    item.append(cover, title, artist);
+    item.addEventListener('click', () => playTrack(track));
+    shelf.append(item);
+  });
+}
 function visibleTracks() {
   if (view === 'favs') return allTracks.filter(t => favIds.has(t.id));
   const q = $('q').value.trim().toLocaleLowerCase('fr');
@@ -460,6 +482,12 @@ async function loadAdminPanel() {
     db.from('dhs_tracks').select('id,title,status,artist_id,created_at,dhs_artist_profiles(artist_name)').order('created_at',{ascending:false}),
     db.from('dhs_reports').select('id,reason,details,status,created_at,dhs_tracks(title)').order('created_at',{ascending:false})
   ]);
+  if (!artists.error && !tracks.error && !reports.error) {
+    $('adminArtistCount').textContent = (artists.data || []).length;
+    $('adminTrackCount').textContent = (tracks.data || []).length;
+    $('adminPendingCount').textContent = (artists.data || []).filter(x => x.review_status === 'pending').length + (tracks.data || []).filter(x => x.status === 'pending').length;
+    $('adminReportCount').textContent = (reports.data || []).filter(x => x.status !== 'closed').length;
+  }
   if (artists.error || tracks.error || reports.error) {
     say($('adminStatus'), artists.error?.message || tracks.error?.message || reports.error?.message || 'Erreur de chargement.');
     return;
@@ -501,6 +529,21 @@ function setView(next) {
   if (next === 'artist') $('artistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (next === 'admin' && isAdmin) loadAdminPanel();
 }
+$('moodSuggestions')?.addEventListener('click', e => {
+  const tile = e.target.closest('[data-query]');
+  if (!tile) return;
+  const query = tile.dataset.query;
+  setView('audius');
+  $('audiusQuery').value = query;
+  searchAudius(query);
+});
+$('adminFilter')?.addEventListener('input', () => {
+  const query = $('adminFilter').value.trim().toLocaleLowerCase('fr');
+  document.querySelectorAll('.admin-list .admin-row').forEach(row => {
+    row.hidden = query && !row.textContent.toLocaleLowerCase('fr').includes(query);
+  });
+});
+$('adminRefresh')?.addEventListener('click', () => loadAdminPanel());
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('search').addEventListener('submit', e => { e.preventDefault(); view = 'catalogue'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === 'catalogue')); render(); });
 $('audiusSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchAudius($('audiusQuery').value); });

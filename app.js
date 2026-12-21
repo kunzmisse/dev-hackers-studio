@@ -144,51 +144,66 @@ async function searchAudius(query) {
   list.replaceChildren();
   const term = String(query || '').trim();
   if (!term) { say(status, 'Saisis un titre, un artiste, un pays ou un style.'); return; }
-  say(status, 'Recherche des morceaux disponibles pour « ' + term + ' »…');
+  say(status, 'Recherche dans les catalogues musicaux…');
   const hosts = ['https://api.audius.co/v1', 'https://discoveryprovider.audius.co/v1'];
   let lastError = null;
-  let payload = null;
-  let activeHost = hosts[0];
+  let found = null;
+
+  // Audius exposes both a track-only search and a general search endpoint.
+  // Try both on each public API host; /search/full nests tracks in data.tracks.items.
   for (const host of hosts) {
-    try {
-      const url = new URL(host + '/tracks/search');
-      url.searchParams.set('query', term);
-      url.searchParams.set('limit', '50');
-      url.searchParams.set('sort_method', 'relevant');
-      url.searchParams.set('app_name', 'DevHackersStudio');
-      const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error('Service ' + response.status);
-      const body = await response.json();
-      if (body.error) throw new Error(String(body.error));
-      if (!Array.isArray(body.data)) throw new Error('Réponse de recherche invalide.');
-      payload = body;
-      activeHost = host;
-      break;
-    } catch (error) {
-      lastError = error;
+    for (const endpoint of ['/tracks/search', '/search/full']) {
+      try {
+        const url = new URL(host + endpoint);
+        url.searchParams.set('query', term);
+        url.searchParams.set('limit', '50');
+        url.searchParams.set('sort_method', 'relevant');
+        if (endpoint === '/search/full') url.searchParams.set('kind', 'tracks');
+        url.searchParams.set('app_name', 'DevHackersStudio');
+        const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('Service ' + response.status);
+        const body = await response.json();
+        if (body.error) throw new Error(String(body.error));
+        const data = body.data;
+        let tracks = [];
+        if (Array.isArray(data)) tracks = data;
+        else if (data && Array.isArray(data.tracks)) tracks = data.tracks;
+        else if (data?.tracks && Array.isArray(data.tracks.items)) tracks = data.tracks.items;
+        else if (data?.tracks && Array.isArray(data.tracks.data)) tracks = data.tracks.data;
+        if (!tracks.length && !Array.isArray(data) && !data?.tracks) {
+          throw new Error('Format de réponse non reconnu.');
+        }
+        found = { tracks, host };
+        if (tracks.length) break;
+      } catch (error) {
+        lastError = error;
+      }
     }
+    if (found?.tracks.length) break;
   }
-  if (!payload) {
+
+  if (!found) {
     audiusTracks = [];
     renderAudius();
-    say(status, 'La recherche musicale ne répond pas pour le moment. ' + (lastError?.message || 'Erreur réseau') + '. Réessaie dans un instant.');
+    say(status, 'Le service de recherche ne répond pas. ' + (lastError?.message || 'Erreur réseau') + '.');
     return;
   }
-  audiusTracks = payload.data.filter(t => t && t.id && t.title).map(t => ({
+
+  audiusTracks = found.tracks.filter(t => t && t.id && t.title).map(t => ({
     id: 'audius-' + t.id,
     source: 'audius',
     audiusId: t.id,
     title: t.title,
-    artist: t.user?.name || 'Artiste',
+    artist: t.user?.name || t.artist_name || 'Artiste',
     duration: Number(t.duration) || null,
     coverUrl: typeof t.artwork === 'string' ? t.artwork : (t.artwork?.['480x480'] || t.artwork?.['150x150'] || ''),
-    streamUrl: activeHost + '/tracks/' + encodeURIComponent(t.id) + '/stream',
+    streamUrl: found.host + '/tracks/' + encodeURIComponent(t.id) + '/stream',
     archiveUrl: t.permalink || 'https://audius.co'
   }));
   renderAudius();
   say(status, audiusTracks.length
     ? audiusTracks.length + ' résultat(s) trouvé(s). Les titres disponibles dépendent des artistes présents dans le catalogue.'
-    : 'Aucun résultat dans ce catalogue pour « ' + term + ' ». Essaie un autre nom ou une autre orthographe.');
+    : 'Aucun résultat dans ce catalogue pour « ' + term + ' ». Essaie un titre ou un nom d’artiste différent.');
 }
 function renderAudius() {
   const list = $('audiusGrid');

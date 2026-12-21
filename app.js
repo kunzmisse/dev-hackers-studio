@@ -192,9 +192,16 @@ $('signOut').addEventListener('click', async () => {
 $('artistForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (!user) { say($('artistStatus'), 'Connecte-toi avant de créer ton profil.'); return; }
-  const { error } = await db.from('dhs_artist_profiles').upsert({
-    user_id: user.id, artist_name: $('artistName').value.trim(), bio: $('artistBio').value.trim()
-  }, { onConflict: 'user_id' });
+  const profileValues = { artist_name: $('artistName').value.trim(), bio: $('artistBio').value.trim() };
+  const existing = await db.from('dhs_artist_profiles').select('user_id').eq('user_id', user.id).maybeSingle();
+  let error = existing.error;
+  if (!error && existing.data) {
+    const result = await db.from('dhs_artist_profiles').update(profileValues).eq('user_id', user.id);
+    error = result.error;
+  } else if (!error) {
+    const result = await db.from('dhs_artist_profiles').insert({ user_id: user.id, ...profileValues });
+    error = result.error;
+  }
   say($('artistStatus'), error ? error.message : 'Profil envoyé. Il sera vérifié avant toute publication.');
   if (!error) await loadArtistProfile();
 });

@@ -3,7 +3,7 @@ const SUPABASE_URL = 'https://vlzqrnncogyavtzvmuhu.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_wwESUtPhvFf0eQZ0SuLmvg_DC61Sa-0';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const grid = $('grid'), msg = $('msg'), title = $('title');
+const grid = $('grid'), msg = $('msg');
 const audio = $('audio'), player = $('player'), playBtn = $('play'), bar = $('bar');
 let session = null, user = null, allTracks = [], archiveTracks = [], audiusTracks = [], current = null, view = 'catalogue', reportTrack = null, isAdmin = false;
 let favIds = new Set();

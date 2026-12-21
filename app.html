@@ -85,9 +85,30 @@
       <h1>Explorer les artistes</h1>
       <p>Un espace indépendant pour rechercher des titres et découvrir de nouveaux univers musicaux.</p>
     </div>
+    <section class="discover-regions" aria-label="Explorer par pays et style musical">
+      <div class="shelf-heading"><div><p class="eyebrow">SCÈNES DU MONDE</p><h2>Explorer par pays et par style</h2></div><span class="shelf-note">Choisis une scène pour afficher les titres disponibles</span></div>
+      <div class="region-group"><h3>Afrique</h3><div class="genre-chips">
+        <button type="button" data-discover-query="Mbolé Cameroon">🇨🇲 Mbolé · Cameroun</button>
+        <button type="button" data-discover-query="Makossa Cameroon">Makossa · Cameroun</button>
+        <button type="button" data-discover-query="Bikutsi Cameroon">Bikutsi · Cameroun</button>
+        <button type="button" data-discover-query="Coupé décalé Côte d'Ivoire">Coupé-décalé · Côte d’Ivoire</button>
+        <button type="button" data-discover-query="Zouglou Côte d'Ivoire">Zouglou · Côte d’Ivoire</button>
+        <button type="button" data-discover-query="Afrobeats Nigeria Ghana">Afrobeats · Nigeria / Ghana</button>
+        <button type="button" data-discover-query="Amapiano South Africa">Amapiano · Afrique du Sud</button>
+        <button type="button" data-discover-query="Congolese rumba">Rumba · Congo</button>
+        <button type="button" data-discover-query="African gospel">Gospel africain</button>
+      </div></div>
+      <div class="region-group"><h3>Autres scènes</h3><div class="genre-chips">
+        <button type="button" data-discover-query="French rap">Rap français</button>
+        <button type="button" data-discover-query="Reggaeton Latin">Reggaeton</button>
+        <button type="button" data-discover-query="Dancehall Caribbean">Dancehall</button>
+        <button type="button" data-discover-query="Arabic music">Musique arabe</button>
+        <button type="button" data-discover-query="K-pop">K-pop</button>
+      </div></div>
+    </section>
     <form id="audiusSearchForm" class="search-panel">
-      <label for="audiusQuery">Recherche découverte</label>
-      <div class="search-row"><input id="audiusQuery" type="search" maxlength="120" placeholder="Un titre, un artiste ou un style"><button type="submit">Explorer</button></div>
+      <label for="audiusQuery">Recherche mondiale · titre, artiste, pays ou style</label>
+      <div class="search-row"><input id="audiusQuery" type="search" maxlength="120" placeholder="Ex. Mbolé Cameroun, Makossa, Afrobeats, un artiste…"><button type="submit">Explorer</button></div>
     </form>
     <p id="audiusStatus" class="msg" aria-live="polite">Saisis une recherche pour commencer.</p>
     <div id="audiusGrid" class="grid"></div>

@@ -22,6 +22,7 @@
   <button class="tab on" data-view="catalogue">Catalogue</button>
   <button class="tab" data-view="favs">Favoris</button>
   <button class="tab" data-view="artist">Espace artiste</button>
+  <button class="tab admin-tab" data-view="admin" id="adminTab" hidden>Administration</button>
 </nav>
 
 <main>
@@ -72,6 +73,13 @@
     <div id="myTracks" class="track-list"></div>
   </section>
 
+  <section id="adminPanel" class="account-panel admin-panel" hidden>
+    <h2>Administration DEV HACKERS STUDIO</h2>
+    <p id="adminStatus" class="msg" aria-live="polite">Chargement des outils d’administration…</p>
+    <h3>Demandes de profils artistes</h3><div id="adminArtists" class="admin-list"></div>
+    <h3>Morceaux à modérer et catalogue</h3><div id="adminTracks" class="admin-list"></div>
+    <h3>Signalements</h3><div id="adminReports" class="admin-list"></div>
+  </section>
   <h2 id="title">Catalogue musical</h2>
   <p id="msg" class="msg" aria-live="polite">Chargement du catalogue…</p>
   <div id="grid" class="grid"></div>

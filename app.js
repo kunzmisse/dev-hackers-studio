@@ -5,7 +5,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const grid = $('grid'), msg = $('msg'), title = $('title');
 const audio = $('audio'), player = $('player'), playBtn = $('play'), bar = $('bar');
-let session = null, user = null, allTracks = [], current = null, view = 'catalogue', reportTrack = null, isAdmin = false;
+let session = null, user = null, allTracks = [], archiveTracks = [], current = null, view = 'catalogue', reportTrack = null, isAdmin = false;
 let favIds = new Set();
 
 const say = (el, text) => { el.textContent = text || ''; };
@@ -116,9 +116,92 @@ function render() {
   });
 }
 
+
+async function searchArchive(query) {
+  const status = $('archiveStatus'), list = $('archiveGrid');
+  list.replaceChildren();
+  if (!query.trim()) { say(status, 'Saisis un titre, un artiste ou un genre.'); return; }
+  say(status, 'Recherche de morceaux complets avec licence domaine public ou CC0…');
+  try {
+    const params = new URLSearchParams({
+      q: 'mediatype:audio AND (licenseurl:*publicdomain* OR licenseurl:*cc0*) AND (' + query.trim().replace(/[():"]/g, ' ') + ')',
+      'fl[]': 'identifier,title,creator,licenseurl',
+      rows: '40', page: '1', output: 'json'
+    });
+    const response = await fetch('https://archive.org/advancedsearch.php?' + params.toString());
+    if (!response.ok) throw new Error('Le catalogue d’archives est momentanément indisponible.');
+    const payload = await response.json();
+    const docs = (payload.response?.docs || []).filter(x => /publicdomain|cc0/i.test(x.licenseurl || ''));
+    const resolved = await Promise.all(docs.slice(0, 20).map(async item => {
+      try {
+        const metaResponse = await fetch('https://archive.org/metadata/' + encodeURIComponent(item.identifier));
+        if (!metaResponse.ok) return null;
+        const meta = await metaResponse.json();
+        const license = String(meta.metadata?.licenseurl || item.licenseurl || '');
+        if (!/publicdomain|cc0/i.test(license)) return null;
+        const files = (meta.files || []).filter(f => {
+          const name = String(f.name || '').toLowerCase();
+          const format = String(f.format || '').toLowerCase();
+          return /\.(mp3|ogg|flac|wav|m4a)$/i.test(name) &&
+            !/thumbnail|sample|_spectrogram|metadata/i.test(name) &&
+            !/thumbnail|spectrogram/i.test(format);
+        }).sort((a,b) => (Number(b.size)||0) - (Number(a.size)||0));
+        if (!files.length) return null;
+        const file = files[0];
+        return {
+          id: 'ia-' + item.identifier,
+          source: 'archive',
+          title: meta.metadata?.title || item.title || 'Enregistrement sans titre',
+          artist: meta.metadata?.creator || item.creator || 'Artiste non renseigné',
+          license,
+          audioUrl: 'https://archive.org/download/' + encodeURIComponent(item.identifier) + '/' + file.name.split('/').map(encodeURIComponent).join('/'),
+          coverUrl: 'https://archive.org/services/img/' + encodeURIComponent(item.identifier),
+          duration: Number(file.length) || null,
+          archiveUrl: 'https://archive.org/details/' + encodeURIComponent(item.identifier)
+        };
+      } catch (_) { return null; }
+    }));
+    archiveTracks = resolved.filter(Boolean);
+    renderArchive();
+    say(status, archiveTracks.length
+      ? archiveTracks.length + ' enregistrement(s) trouvé(s). Vérifie la licence sur la fiche source avant toute réutilisation ou redistribution.'
+      : 'Aucun fichier audio avec licence domaine public ou CC0 vérifiable trouvé pour cette recherche.');
+  } catch (error) {
+    say(status, error.message || 'Impossible de joindre les archives.');
+  }
+}
+function renderArchive() {
+  const list = $('archiveGrid');
+  list.replaceChildren();
+  archiveTracks.forEach(track => {
+    const card = document.createElement('article'); card.className = 'card' + (current?.id === track.id ? ' now' : '');
+    const play = document.createElement('button'); play.className = 'track-open';
+    const cover = document.createElement('img'); cover.alt = ''; cover.loading = 'lazy'; cover.src = track.coverUrl;
+    cover.onerror = () => { cover.hidden = true; };
+    const name = document.createElement('strong'); name.textContent = track.title;
+    const artist = document.createElement('span'); artist.textContent = track.artist;
+    const duration = document.createElement('small'); duration.textContent = track.duration ? formatTime(track.duration) : 'Audio complet';
+    play.append(cover, name, artist, duration);
+    play.addEventListener('click', () => playTrack(track));
+    const actions = document.createElement('div'); actions.className = 'card-actions';
+    const source = document.createElement('a'); source.href = track.archiveUrl; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = 'Voir la licence et la source';
+    actions.append(source); card.append(play, actions); list.append(card);
+  });
+}
+
 async function playTrack(track) {
   current = track;
   say(msg, 'Préparation de la lecture…');
+  if (track.source === 'archive') {
+    audio.src = track.audioUrl;
+    $('pcover').src = track.coverUrl;
+    $('ptitle').textContent = track.title;
+    $('partist').textContent = track.artist + ' · Internet Archive';
+    player.hidden = false;
+    audio.play().then(() => say(msg, '')).catch(() => say(msg, 'Appuie sur lecture pour démarrer le morceau.'));
+    renderArchive();
+    return;
+  }
   const { data, error } = await db.storage.from('dhs-audio').createSignedUrl(track.audio_path, 3600);
   if (error) { say(msg, 'Lecture indisponible : ' + error.message); return; }
   audio.src = data.signedUrl;
@@ -355,6 +438,7 @@ function setView(next) {
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('search').addEventListener('submit', e => { e.preventDefault(); setView('catalogue'); render(); });
+$('archiveSearchForm')?.addEventListener('submit', e => { e.preventDefault(); searchArchive($('archiveQuery').value); });
 $('q').addEventListener('input', () => { if (view !== 'catalogue') setView('catalogue'); render(); });
 
 playBtn.addEventListener('click', () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); });

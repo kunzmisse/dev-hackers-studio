@@ -142,34 +142,53 @@ function render() {
 async function searchAudius(query) {
   const status = $('audiusStatus'), list = $('audiusGrid');
   list.replaceChildren();
-  if (!query.trim()) { say(status, 'Saisis un titre, un artiste ou un genre.'); return; }
-  say(status, 'Recherche des morceaux disponibles pour « ' + query.trim() + ' »…');
-  try {
-    const url = new URL('https://api.audius.co/v1/tracks/search');
-    url.searchParams.set('query', query.trim());
-    url.searchParams.set('limit', '50');
-    const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('Le catalogue Audius ne répond pas (' + response.status + ').');
-    const payload = await response.json();
-    if (payload.error) throw new Error(payload.error);
-    audiusTracks = (payload.data || []).filter(t => t && t.id && t.title).map(t => ({
-      id: 'audius-' + t.id,
-      source: 'audius',
-      audiusId: t.id,
-      title: t.title,
-      artist: t.user?.name || 'Artiste Audius',
-      duration: Number(t.duration) || null,
-      coverUrl: typeof t.artwork === 'string' ? t.artwork : (t.artwork?.['480x480'] || t.artwork?.['150x150'] || ''),
-      streamUrl: 'https://api.audius.co/v1/tracks/' + encodeURIComponent(t.id) + '/stream',
-      archiveUrl: t.permalink || 'https://audius.co'
-    }));
-    renderAudius();
-    say(status, audiusTracks.length
-      ? audiusTracks.length + ' résultat(s) affiché(s). Utilise ▶ pour écouter un titre complet lorsque le flux est disponible. La disponibilité dépend des artistes présents dans le catalogue.'
-      : 'Aucun morceau trouvé pour cette recherche.');
-  } catch (error) {
-    say(status, (error.message || 'Recherche impossible.') + ' Tu peux aussi ouvrir Audius directement.');
+  const term = String(query || '').trim();
+  if (!term) { say(status, 'Saisis un titre, un artiste, un pays ou un style.'); return; }
+  say(status, 'Recherche des morceaux disponibles pour « ' + term + ' »…');
+  const hosts = ['https://api.audius.co/v1', 'https://discoveryprovider.audius.co/v1'];
+  let lastError = null;
+  let payload = null;
+  let activeHost = hosts[0];
+  for (const host of hosts) {
+    try {
+      const url = new URL(host + '/tracks/search');
+      url.searchParams.set('query', term);
+      url.searchParams.set('limit', '50');
+      url.searchParams.set('sort_method', 'relevant');
+      url.searchParams.set('app_name', 'DevHackersStudio');
+      const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('Service ' + response.status);
+      const body = await response.json();
+      if (body.error) throw new Error(String(body.error));
+      if (!Array.isArray(body.data)) throw new Error('Réponse de recherche invalide.');
+      payload = body;
+      activeHost = host;
+      break;
+    } catch (error) {
+      lastError = error;
+    }
   }
+  if (!payload) {
+    audiusTracks = [];
+    renderAudius();
+    say(status, 'La recherche musicale ne répond pas pour le moment. ' + (lastError?.message || 'Erreur réseau') + '. Réessaie dans un instant.');
+    return;
+  }
+  audiusTracks = payload.data.filter(t => t && t.id && t.title).map(t => ({
+    id: 'audius-' + t.id,
+    source: 'audius',
+    audiusId: t.id,
+    title: t.title,
+    artist: t.user?.name || 'Artiste',
+    duration: Number(t.duration) || null,
+    coverUrl: typeof t.artwork === 'string' ? t.artwork : (t.artwork?.['480x480'] || t.artwork?.['150x150'] || ''),
+    streamUrl: activeHost + '/tracks/' + encodeURIComponent(t.id) + '/stream',
+    archiveUrl: t.permalink || 'https://audius.co'
+  }));
+  renderAudius();
+  say(status, audiusTracks.length
+    ? audiusTracks.length + ' résultat(s) trouvé(s). Les titres disponibles dépendent des artistes présents dans le catalogue.'
+    : 'Aucun résultat dans ce catalogue pour « ' + term + ' ». Essaie un autre nom ou une autre orthographe.');
 }
 function renderAudius() {
   const list = $('audiusGrid');

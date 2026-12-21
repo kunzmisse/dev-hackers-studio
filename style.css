@@ -114,3 +114,13 @@ input::placeholder,textarea::placeholder{color:#71809a}
 .admin-toolbar input{flex:1;min-width:180px}
 @media(max-width:800px){.mood-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recommendation-row{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.shelf-heading{align-items:flex-start;flex-direction:column;gap:.25rem}.recommendation-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mood-tile{min-height:128px;padding:.8rem}.admin-toolbar{align-items:stretch;flex-direction:column}.admin-toolbar input{width:100%}}
+
+
+/* Country and genre discovery */
+.discover-regions{margin:1.5rem 0 1.8rem;padding:1.15rem;background:linear-gradient(145deg,#151f34,#101829);border:1px solid var(--line);border-radius:16px}
+.region-group{margin-top:1rem}
+.region-group h3{margin:.5rem 0 .65rem;color:var(--text);font-size:.92rem}
+.genre-chips{display:flex;flex-wrap:wrap;gap:.55rem}
+.genre-chips button{border:1px solid #35445f;background:#0d1526;color:#dce5f5;border-radius:999px;padding:.58rem .85rem;font-size:.82rem;transition:background .18s,border-color .18s,transform .18s}
+.genre-chips button:hover{background:#263451;border-color:var(--accent-2);transform:translateY(-2px)}
+@media(max-width:520px){.discover-regions{padding:.85rem}.genre-chips{gap:.4rem}.genre-chips button{font-size:.76rem;padding:.52rem .7rem}}

@@ -1,157 +1,291 @@
 const $ = id => document.getElementById(id);
+const SUPABASE_URL = 'https://vlzqrnncogyavtzvmuhu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_wwESUtPhvFf0eQZ0SuLmvg_DC61Sa-0';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const grid = $('grid'), msg = $('msg'), title = $('title');
 const audio = $('audio'), player = $('player'), playBtn = $('play'), bar = $('bar');
-const spotifyPanel = $('spotifyPanel');
+let session = null, user = null, allTracks = [], current = null, view = 'catalogue', reportTrack = null;
+let favIds = new Set();
 
-let list = [];      // morceaux affichés
-let current = null; // morceau en lecture
-let view = 'trends';
+const say = (el, text) => { el.textContent = text || ''; };
+const escapeText = value => String(value ?? '');
+const formatTime = seconds => {
+  if (!Number.isFinite(seconds)) return '';
+  const m = Math.floor(seconds / 60), s = Math.floor(seconds % 60);
+  return m + ':' + String(s).padStart(2, '0');
+};
 
-/* Favoris gardés dans le navigateur */
-function loadFavs() { try { return JSON.parse(localStorage.getItem('dhs-favs')) || []; } catch (e) { return []; } }
-function saveFavs(f) { try { localStorage.setItem('dhs-favs', JSON.stringify(f)); } catch (e) {} }
-let favs = loadFavs();
-const isFav = id => favs.some(t => t.id === id);
-
-/* Deezer demande JSONP pour être appelé depuis un navigateur */
-function jsonp(url) {
-  return new Promise((resolve, reject) => {
-    const cb = 'dz' + Date.now() + Math.floor(Math.random() * 1e4);
-    const s = document.createElement('script');
-    const end = () => { clearTimeout(timer); delete window[cb]; s.remove(); };
-    const timer = setTimeout(() => { end(); reject(new Error('timeout')); }, 8000);
-    window[cb] = d => { end(); resolve(d); };
-    s.onerror = () => { end(); reject(new Error('erreur')); };
-    s.src = url + (url.includes('?') ? '&' : '?') + 'output=jsonp&callback=' + cb;
-    document.head.appendChild(s);
-  });
+async function ensureProfile() {
+  if (!user) return;
+  const { data } = await db.from('dhs_profiles').select('id').eq('id', user.id).maybeSingle();
+  if (!data) {
+    const handle = (user.email || 'auditeur').split('@')[0].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28) || 'auditeur';
+    const { error } = await db.from('dhs_profiles').insert({
+      id: user.id, handle: handle + '-' + user.id.slice(0, 4),
+      display_name: $('signupName').value.trim() || handle
+    });
+    if (error) console.warn('Profil DH Studio :', error.message);
+  }
 }
 
-const simplify = t => ({
-  id: t.id, title: t.title, artist: t.artist.name,
-  cover: t.album.cover_medium, preview: t.preview
-});
-
-async function load(url, heading) {
-  spotifyPanel.hidden = true;
-  title.textContent = heading;
-  msg.textContent = 'Chargement…';
-  grid.replaceChildren();
-  try {
-    const data = await jsonp(url);
-    list = (data.data || []).filter(t => t.preview).map(simplify);
-    msg.textContent = list.length ? '' : 'Aucun résultat.';
-    render();
-  } catch (e) {
-    msg.textContent = 'Impossible de joindre Deezer pour le moment. Réessaie dans un instant.';
+async function refreshAuth() {
+  const { data } = await db.auth.getSession();
+  session = data.session;
+  user = session?.user || null;
+  $('authForms').hidden = !!user;
+  $('signOut').hidden = !user;
+  say($('accountStatus'), user ? 'Connecté. Ton compte auditeur est prêt.' : 'Connecte-toi ou crée un compte pour utiliser toutes les fonctions.');
+  if (user) {
+    await ensureProfile();
+    await loadFavorites();
+    await loadArtistProfile();
+  } else {
+    favIds = new Set();
+    $('artistStatus').textContent = 'Connecte-toi pour accéder à ton espace artiste.';
+    $('artistForm').hidden = true;
+    $('uploadForm').hidden = true;
+    $('myTracks').replaceChildren();
   }
+  await loadTracks();
+}
+
+async function loadFavorites() {
+  if (!user) return;
+  const { data, error } = await db.from('dhs_favorites').select('track_id').eq('user_id', user.id);
+  if (!error) favIds = new Set((data || []).map(x => x.track_id));
+}
+
+async function loadTracks() {
+  say(msg, 'Chargement des morceaux publiés…');
+  grid.replaceChildren();
+  const { data, error } = await db
+    .from('dhs_tracks')
+    .select('id,title,description,audio_path,cover_path,duration_seconds,created_at,artist_id,dhs_artist_profiles!inner(artist_name)')
+    .eq('status', 'published')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) {
+    say(msg, 'Impossible de charger le catalogue : ' + error.message);
+    return;
+  }
+  allTracks = data || [];
+  say(msg, allTracks.length ? '' : 'Le catalogue est prêt, mais aucun morceau complet n’a encore été validé. Les morceaux publiés par les artistes apparaîtront ici.');
+  render();
+}
+
+function visibleTracks() {
+  if (view === 'favs') return allTracks.filter(t => favIds.has(t.id));
+  const q = $('q').value.trim().toLocaleLowerCase('fr');
+  if (!q) return allTracks;
+  return allTracks.filter(t => (t.title + ' ' + (t.dhs_artist_profiles?.artist_name || '')).toLocaleLowerCase('fr').includes(q));
 }
 
 function render() {
   grid.replaceChildren();
-  list.forEach(t => {
-    const card = document.createElement('div');
-    card.className = 'card' + (current && current.id === t.id ? ' now' : '');
-
-    const open = document.createElement('button');
-    open.className = 'card';
-    open.style.cssText = 'all:unset;display:block;cursor:pointer;width:100%';
-    open.setAttribute('aria-label', 'Écouter ' + t.title);
-    const img = document.createElement('img'); img.src = t.cover; img.alt = ''; img.loading = 'lazy';
+  const tracks = visibleTracks();
+  if (view === 'favs' && !tracks.length) say(msg, user ? 'Tu n’as pas encore de favoris.' : 'Connecte-toi pour retrouver tes favoris.');
+  else if (tracks.length) say(msg, '');
+  tracks.forEach(t => {
+    const card = document.createElement('article');
+    card.className = 'card' + (current?.id === t.id ? ' now' : '');
+    const cover = document.createElement('img');
+    cover.alt = ''; cover.loading = 'lazy';
+    cover.src = t.cover_path ? db.storage.from('dhs-covers').getPublicUrl(t.cover_path).data.publicUrl : '';
+    const play = document.createElement('button');
+    play.className = 'track-open';
     const name = document.createElement('strong'); name.textContent = t.title;
-    const who = document.createElement('span'); who.textContent = t.artist;
-    open.append(img, name, who);
-    open.addEventListener('click', () => play(t));
-
-    const fav = document.createElement('button');
-    fav.className = 'fav' + (isFav(t.id) ? ' on' : '');
-    fav.textContent = isFav(t.id) ? '♥' : '♡';
-    fav.setAttribute('aria-label', 'Ajouter aux favoris');
-    fav.addEventListener('click', () => toggleFav(t));
-
-    card.append(open, fav);
-    grid.appendChild(card);
+    const artist = document.createElement('span'); artist.textContent = t.dhs_artist_profiles?.artist_name || 'Artiste';
+    const duration = document.createElement('small'); duration.textContent = formatTime(t.duration_seconds);
+    play.append(cover, name, artist, duration);
+    play.addEventListener('click', () => playTrack(t));
+    const actions = document.createElement('div'); actions.className = 'card-actions';
+    const fav = document.createElement('button'); fav.className = 'fav'; fav.textContent = favIds.has(t.id) ? '♥ Favori' : '♡ Favori';
+    fav.addEventListener('click', () => toggleFavorite(t));
+    const report = document.createElement('button'); report.className = 'report-button'; report.textContent = 'Signaler';
+    report.addEventListener('click', () => openReport(t));
+    actions.append(fav, report);
+    card.append(play, actions); grid.append(card);
   });
 }
 
-function toggleFav(t) {
-  favs = isFav(t.id) ? favs.filter(f => f.id !== t.id) : [...favs, t];
-  saveFavs(favs);
-  if (view === 'favs') showFavs(); else render();
-}
-
-function play(t) {
-  current = t;
-  audio.src = t.preview;
-  audio.play().catch(() => {});
+async function playTrack(track) {
+  current = track;
+  say(msg, 'Préparation de la lecture…');
+  const { data, error } = await db.storage.from('dhs-audio').createSignedUrl(track.audio_path, 3600);
+  if (error) { say(msg, 'Lecture indisponible : ' + error.message); return; }
+  audio.src = data.signedUrl;
+  $('pcover').src = track.cover_path ? db.storage.from('dhs-covers').getPublicUrl(track.cover_path).data.publicUrl : '';
+  $('ptitle').textContent = track.title;
+  $('partist').textContent = track.dhs_artist_profiles?.artist_name || 'Artiste';
   player.hidden = false;
-  $('pcover').src = t.cover;
-  $('ptitle').textContent = t.title;
-  $('partist').textContent = t.artist;
+  audio.play().then(() => say(msg, '')).catch(() => say(msg, 'Appuie sur lecture pour démarrer le morceau.'));
   render();
 }
 
-playBtn.addEventListener('click', () => { audio.paused ? audio.play() : audio.pause(); });
+async function toggleFavorite(track) {
+  if (!user) { say($('accountStatus'), 'Connecte-toi pour enregistrer tes favoris.'); return; }
+  if (favIds.has(track.id)) {
+    const { error } = await db.from('dhs_favorites').delete().eq('user_id', user.id).eq('track_id', track.id);
+    if (!error) favIds.delete(track.id);
+  } else {
+    const { error } = await db.from('dhs_favorites').insert({ user_id: user.id, track_id: track.id });
+    if (!error) favIds.add(track.id); else say(msg, error.message);
+  }
+  render();
+}
+
+async function loadArtistProfile() {
+  if (!user) return;
+  const { data, error } = await db.from('dhs_artist_profiles').select('*').eq('user_id', user.id).maybeSingle();
+  $('artistForm').hidden = false;
+  $('uploadForm').hidden = !data;
+  if (data) {
+    $('artistName').value = data.artist_name;
+    $('artistBio').value = data.bio || '';
+    say($('artistStatus'), 'Statut du profil : ' + data.review_status + '. Les morceaux envoyés attendent une vérification avant leur publication.');
+    await loadMyTracks();
+  } else {
+    say($('artistStatus'), 'Crée ton profil artiste. Il sera vérifié avant que tes morceaux puissent être publiés.');
+    $('myTracks').replaceChildren();
+  }
+}
+
+async function loadMyTracks() {
+  const { data, error } = await db.from('dhs_tracks').select('title,status,created_at').eq('artist_id', user.id).order('created_at', { ascending: false });
+  const list = $('myTracks'); list.replaceChildren();
+  if (error) { say($('artistStatus'), error.message); return; }
+  (data || []).forEach(track => {
+    const item = document.createElement('p'); item.className = 'track-row';
+    item.textContent = track.title + ' — ' + track.status;
+    list.append(item);
+  });
+  if (!data?.length) list.textContent = 'Aucun morceau envoyé pour le moment.';
+}
+
+$('signInForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  say($('accountStatus'), 'Connexion…');
+  const { error } = await db.auth.signInWithPassword({ email: $('loginEmail').value.trim(), password: $('loginPassword').value });
+  say($('accountStatus'), error ? error.message : 'Connexion réussie.');
+  if (!error) await refreshAuth();
+});
+
+$('signUpForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  say($('accountStatus'), 'Création du compte…');
+  const { data, error } = await db.auth.signUp({
+    email: $('signupEmail').value.trim(),
+    password: $('signupPassword').value,
+    options: { data: { display_name: $('signupName').value.trim() } }
+  });
+  if (error) { say($('accountStatus'), error.message); return; }
+  if (data.session) await refreshAuth();
+  else say($('accountStatus'), 'Compte créé. Vérifie ta boîte mail pour confirmer ton adresse avant de te connecter.');
+});
+
+$('signOut').addEventListener('click', async () => {
+  await db.auth.signOut();
+  await refreshAuth();
+});
+
+$('artistForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!user) { say($('artistStatus'), 'Connecte-toi avant de créer ton profil.'); return; }
+  const { error } = await db.from('dhs_artist_profiles').upsert({
+    user_id: user.id, artist_name: $('artistName').value.trim(), bio: $('artistBio').value.trim()
+  }, { onConflict: 'user_id' });
+  say($('artistStatus'), error ? error.message : 'Profil envoyé. Il sera vérifié avant toute publication.');
+  if (!error) await loadArtistProfile();
+});
+
+$('uploadForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!user) { say($('artistStatus'), 'Connecte-toi avant d’envoyer un morceau.'); return; }
+  const audioFile = $('audioFile').files[0], coverFile = $('coverFile').files[0];
+  if (!audioFile || audioFile.size > 50 * 1024 * 1024) { say($('artistStatus'), 'Choisis un fichier audio de 50 Mo maximum.'); return; }
+  if (coverFile && coverFile.size > 5 * 1024 * 1024) { say($('artistStatus'), 'La pochette doit faire 5 Mo maximum.'); return; }
+  if (!$('rightsCheck').checked) { say($('artistStatus'), 'Confirme les droits de diffusion avant l’envoi.'); return; }
+  say($('artistStatus'), 'Envoi du morceau…');
+  const ext = (audioFile.name.split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const audioPath = user.id + '/' + crypto.randomUUID() + '.' + ext;
+  let coverPath = null;
+  const audioUpload = await db.storage.from('dhs-audio').upload(audioPath, audioFile, { contentType: audioFile.type || 'audio/mpeg', upsert: false });
+  if (audioUpload.error) { say($('artistStatus'), audioUpload.error.message); return; }
+  if (coverFile) {
+    const coverExt = (coverFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    coverPath = user.id + '/' + crypto.randomUUID() + '.' + coverExt;
+    const coverUpload = await db.storage.from('dhs-covers').upload(coverPath, coverFile, { contentType: coverFile.type, upsert: false });
+    if (coverUpload.error) {
+      await db.storage.from('dhs-audio').remove([audioPath]);
+      say($('artistStatus'), coverUpload.error.message); return;
+    }
+  }
+  let duration = null;
+  try {
+    const localUrl = URL.createObjectURL(audioFile);
+    duration = await new Promise(resolve => {
+      const probe = new Audio(); probe.preload = 'metadata';
+      probe.onloadedmetadata = () => { URL.revokeObjectURL(localUrl); resolve(Number.isFinite(probe.duration) ? Math.round(probe.duration) : null); };
+      probe.onerror = () => { URL.revokeObjectURL(localUrl); resolve(null); };
+      probe.src = localUrl;
+    });
+  } catch (_) {}
+  const { error } = await db.from('dhs_tracks').insert({
+    artist_id: user.id, title: $('trackTitle').value.trim(),
+    description: $('trackDescription').value.trim(), audio_path: audioPath,
+    cover_path: coverPath, duration_seconds: duration, rights_confirmed: true
+  });
+  if (error) {
+    await db.storage.from('dhs-audio').remove([audioPath]);
+    if (coverPath) await db.storage.from('dhs-covers').remove([coverPath]);
+    say($('artistStatus'), error.message); return;
+  }
+  $('uploadForm').reset();
+  say($('artistStatus'), 'Morceau envoyé. Il reste privé jusqu’à sa vérification.');
+  await loadMyTracks();
+});
+
+function openReport(track) {
+  if (!user) { say($('accountStatus'), 'Connecte-toi pour signaler un morceau.'); return; }
+  reportTrack = track;
+  say($('reportTrackName'), track.title + ' — ' + (track.dhs_artist_profiles?.artist_name || 'Artiste'));
+  $('reportForm').hidden = false;
+  $('reportForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+$('cancelReport').addEventListener('click', () => { $('reportForm').hidden = true; reportTrack = null; });
+$('reportForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!user || !reportTrack) return;
+  const { error } = await db.from('dhs_reports').insert({
+    reporter_id: user.id, track_id: reportTrack.id,
+    reason: $('reportReason').value, details: $('reportDetails').value.trim()
+  });
+  say(msg, error ? error.message : 'Signalement envoyé. Merci.');
+  if (!error) { $('reportForm').reset(); $('reportForm').hidden = true; reportTrack = null; }
+});
+
+function setView(next) {
+  view = next;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === next));
+  $('artistPanel').hidden = next !== 'artist';
+  $('title').hidden = next === 'artist';
+  if (next === 'catalogue') { say(title, 'Catalogue musical'); render(); }
+  else if (next === 'favs') { say(title, 'Tes favoris'); render(); }
+  else { $('artistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$('search').addEventListener('submit', e => { e.preventDefault(); setView('catalogue'); render(); });
+$('q').addEventListener('input', () => { if (view !== 'catalogue') setView('catalogue'); render(); });
+
+playBtn.addEventListener('click', () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); });
 audio.addEventListener('play', () => playBtn.textContent = '❚❚');
 audio.addEventListener('pause', () => playBtn.textContent = '▶');
 audio.addEventListener('timeupdate', () => { if (audio.duration) bar.value = audio.currentTime / audio.duration * 100; });
 bar.addEventListener('input', () => { if (audio.duration) audio.currentTime = bar.value / 100 * audio.duration; });
 audio.addEventListener('ended', () => {
-  const i = list.findIndex(t => current && t.id === current.id);
-  if (i >= 0 && list[i + 1]) play(list[i + 1]);
+  const tracks = visibleTracks(), i = tracks.findIndex(t => current && t.id === current.id);
+  if (i >= 0 && tracks[i + 1]) playTrack(tracks[i + 1]);
 });
-
-function showFavs() {
-  spotifyPanel.hidden = true;
-  title.textContent = 'Tes favoris';
-  list = favs;
-  msg.textContent = list.length ? '' : 'Pas encore de favori. Appuie sur le cœur d’un morceau pour l’ajouter.';
-  render();
-}
-
-function setView(v) {
-  view = v;
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  if (v === 'trends') load('https://api.deezer.com/chart/0/tracks?limit=30', 'Tendances du moment');
-  else if (v === 'favs') showFavs();
-  else if (v === 'spotify') {
-    audio.pause(); player.hidden = true; list = []; grid.replaceChildren();
-    spotifyPanel.hidden = false;
-    title.textContent = 'Spotify — lecteur officiel';
-    msg.textContent = 'Colle un lien Spotify pour charger le lecteur.';
-  }
-  else {
-    spotifyPanel.hidden = true;
-    title.textContent = 'Publier un son';
-    list = []; grid.replaceChildren();
-    msg.textContent = 'Bientôt : crée ton compte artiste, envoie tes morceaux et ouvre ta page pro.';
-  }
-}
-
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-$('search').addEventListener('submit', e => {
-  e.preventDefault();
-  const q = $('q').value.trim();
-  if (!q) return;
-  view = 'search';
-  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
-  load('https://api.deezer.com/search?limit=30&q=' + encodeURIComponent(q), 'Résultats pour « ' + q + ' »');
-});
-
-$('spotifyForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const raw = $('spotifyUrl').value.trim();
-  const match = raw.match(/^https?:\/\/open\.spotify\.com\/(track|album|playlist|artist)\/([A-Za-z0-9]+)/i);
-  if (!match) { $('spotifyMsg').textContent = 'Lien Spotify non reconnu.'; $('spotifyEmbed').replaceChildren(); return; }
-  const type = match[1].toLowerCase(), id = match[2];
-  const cleanUrl = 'https://open.spotify.com/' + type + '/' + id;
-  const frame = document.createElement('iframe');
-  frame.title = 'Lecteur Spotify'; frame.src = 'https://open.spotify.com/embed/' + type + '/' + id + '?utm_source=generator&theme=0';
-  frame.width = '100%'; frame.height = type === 'track' ? '152' : '352'; frame.style.border = '0';
-  frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-  frame.loading = 'lazy'; frame.setAttribute('allowfullscreen', '');
-  $('spotifyEmbed').replaceChildren(frame); $('spotifyOpen').href = cleanUrl;
-  $('spotifyMsg').textContent = 'Lecteur Spotify chargé. La lecture disponible et sa durée sont déterminées par Spotify.';
-});
-
-setView('trends');
+db.auth.onAuthStateChange(() => { Promise.resolve().then(refreshAuth); });
+refreshAuth();

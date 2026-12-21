@@ -84,6 +84,17 @@
   <p id="msg" class="msg" aria-live="polite">Chargement du catalogue…</p>
   <div id="grid" class="grid"></div>
 
+  <section class="account-panel" id="audiusPanel">
+    <h2>Catalogue ouvert — Audius</h2>
+    <p class="muted">Recherche et écoute des morceaux publiés sur Audius. Le catalogue est surtout composé d’artistes indépendants et ne remplace pas les catalogues commerciaux sous licence.</p>
+    <form id="audiusSearchForm" class="form-actions">
+      <input id="audiusQuery" type="search" maxlength="120" placeholder="Rechercher un artiste, un titre ou un style" aria-label="Rechercher sur Audius">
+      <button type="submit">Rechercher sur Audius</button>
+    </form>
+    <p id="audiusStatus" class="msg" aria-live="polite">Recherche disponible sans créer de compte développeur pour les requêtes publiques en lecture seule.</p>
+    <div id="audiusGrid" class="grid"></div>
+  </section>
+
   <section class="account-panel" id="archivePanel">
     <h2>Archives musicales libres</h2>
     <p class="muted">Recherche de fichiers audio complets signalés comme domaine public ou CC0 dans Internet Archive. Ce catalogue ne contient pas nécessairement les titres commerciaux connus.</p>

@@ -79,3 +79,38 @@ input::placeholder,textarea::placeholder{color:#71809a}
 @media(max-width:700px){main{padding:1.25rem}.top{padding:1rem 1.25rem}.tabs{padding:.7rem 1.1rem}.grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}.admin-row{align-items:flex-start;flex-direction:column}.admin-actions{justify-content:flex-start}}
 @media(max-width:520px){.search-row{flex-direction:column}.search-row button{width:100%}.player{gap:.65rem;padding-left:.7rem;padding-right:.7rem}.player img{width:44px;height:44px}#bar{display:none}.account-head{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+
+/* Home discovery: editorial shelves and fast-start recommendations */
+.welcome-shelf,.recommendation-shelf{margin:1.6rem 0 2rem}
+.shelf-heading{display:flex;justify-content:space-between;align-items:end;gap:1rem;margin-bottom:1rem}
+.shelf-heading .eyebrow{margin:0 0 .25rem}
+.shelf-heading h2{margin:0;font-size:1.35rem}
+.shelf-note{font-size:.78rem;color:var(--muted)}
+.mood-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem}
+.mood-tile{min-height:145px;border:1px solid #ffffff16;border-radius:16px;padding:1rem;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;gap:.28rem;overflow:hidden;position:relative;isolation:isolate;transition:transform .2s,border-color .2s}
+.mood-tile:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.95}
+.mood-tile:hover{transform:translateY(-4px);border-color:#ffffff70}
+.mood-tile span{font:700 .62rem "JetBrains Mono",monospace;letter-spacing:.1em;opacity:.8}
+.mood-tile strong{font-size:1.2rem;line-height:1.15}
+.mood-tile small{font-size:.76rem;opacity:.8}
+.mood-rap:before{background:linear-gradient(135deg,#a43c64,#43264e 65%,#171c36)}
+.mood-pop:before{background:linear-gradient(135deg,#d36b55,#8a3d70 60%,#291d45)}
+.mood-electro:before{background:linear-gradient(135deg,#237c94,#34428e 60%,#171c36)}
+.mood-chill:before{background:linear-gradient(135deg,#398a79,#286077 60%,#171c36)}
+.recommendation-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem}
+.recommendation-card{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);padding:.7rem;text-align:left;display:flex;flex-direction:column;gap:.25rem;transition:transform .2s,border-color .2s}
+.recommendation-card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.recommendation-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:var(--surface-2);margin-bottom:.35rem}
+.recommendation-card strong,.recommendation-card span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recommendation-card span{font-size:.82rem;color:var(--muted)}
+.admin-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:1.2rem 0}
+.admin-stat{background:linear-gradient(145deg,#19243a,#111a2b);border:1px solid var(--line);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.15rem}
+.admin-stat span{font-size:.8rem;color:var(--muted)}
+.admin-stat strong{font-size:1.8rem;line-height:1.2;letter-spacing:-.04em}
+.admin-stat small{font-size:.72rem;color:var(--muted)}
+.admin-toolbar{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);padding:.8rem 1rem;border-radius:12px;margin:1rem 0 1.5rem}
+.admin-toolbar label{font-size:.82rem;color:var(--muted);font-weight:700}
+.admin-toolbar input{flex:1;min-width:180px}
+@media(max-width:800px){.mood-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recommendation-row{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.shelf-heading{align-items:flex-start;flex-direction:column;gap:.25rem}.recommendation-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mood-tile{min-height:128px;padding:.8rem}.admin-toolbar{align-items:stretch;flex-direction:column}.admin-toolbar input{width:100%}}

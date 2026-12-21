@@ -287,5 +287,4 @@ audio.addEventListener('ended', () => {
   const tracks = visibleTracks(), i = tracks.findIndex(t => current && t.id === current.id);
   if (i >= 0 && tracks[i + 1]) playTrack(tracks[i + 1]);
 });
-db.auth.onAuthStateChange(() => { Promise.resolve().then(refreshAuth); });
 refreshAuth();
